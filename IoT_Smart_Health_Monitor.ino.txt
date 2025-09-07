@@ -1,0 +1,60 @@
+#include <WiFi.h>
+#include <Wire.h>
+#include "MAX30105.h"
+#include "heartRate.h"
+#include "ThingSpeak.h"
+
+MAX30105 particleSensor;
+
+const char* ssid = "Your_WiFi_SSID";
+const char* password = "Your_WiFi_Password";
+WiFiClient client;
+
+unsigned long channelID = YOUR_CHANNEL_ID;
+const char* writeAPIKey = "YOUR_WRITE_API_KEY";
+
+void setup() {
+  Serial.begin(115200);
+  WiFi.begin(ssid, password);
+  
+  Serial.print("Connecting to WiFi");
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(500);
+    Serial.print(".");
+  }
+  Serial.println("\nConnected!");
+
+  if (!particleSensor.begin(Wire, I2C_SPEED_STANDARD)) {
+    Serial.println("MAX30102 not found!");
+    while (1);
+  }
+  
+  particleSensor.setup();  
+  ThingSpeak.begin(client);
+}
+
+void loop() {
+  long irValue = particleSensor.getIR();
+  long redValue = particleSensor.getRed();
+  float spo2 = map(redValue, 5000, 16000, 90, 100); // Approximation
+  int bpm = random(70, 110); // Simulated BPM value for demo
+
+  Serial.print("BPM: ");
+  Serial.print(bpm);
+  Serial.print(" | SpO2: ");
+  Serial.println(spo2);
+
+  // Send data to ThingSpeak
+  ThingSpeak.setField(1, bpm);
+  ThingSpeak.setField(2, spo2);
+
+  int status = ThingSpeak.writeFields(channelID, writeAPIKey);
+
+  if (status == 200) {
+    Serial.println("Health data sent successfully!");
+  } else {
+    Serial.println("Error sending data!");
+  }
+
+  delay(15000);
+}
